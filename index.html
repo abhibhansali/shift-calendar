@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Shifts">
+    <title>Shift Calendar</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <style>
+        :root, [data-theme="dark"] {
+            --red: #E53935;
+            --blue: #1E88E5;
+            --green: #43A047;
+            --white: #B0BEC5;
+            --yellow: #FDD835;
+            --bg: #121212;
+            --surface: #1E1E1E;
+            --surface2: #2A2A2A;
+            --text: #ECECEC;
+            --text-dim: #888;
+            --today-ring: #FFD54F;
+            --holiday-color: #FFD54F;
+            --overlay-bg: rgba(0,0,0,0.6);
+            --white-shift-border: #555;
+            --empty-bar: #2A2A2A;
+        }
+
+        [data-theme="light"] {
+            --red: #D32F2F;
+            --blue: #1565C0;
+            --green: #2E7D32;
+            --white: #90A4AE;
+            --yellow: #F9A825;
+            --bg: #F5F5F5;
+            --surface: #FFFFFF;
+            --surface2: #E8E8E8;
+            --text: #1A1A1A;
+            --text-dim: #777;
+            --today-ring: #E65100;
+            --holiday-color: #C67600;
+            --overlay-bg: rgba(0,0,0,0.4);
+            --white-shift-border: #999;
+            --empty-bar: #E0E0E0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px 12px;
+            position: sticky;
+            top: 0;
+            background: var(--bg);
+            z-index: 10;
+        }
+
+        .header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            cursor: pointer;
+        }
+
+        .header h1:active { opacity: 0.6; }
+
+        .nav-buttons {
+            display: flex;
+            gap: 4px;
+        }
+
+        .nav-btn {
+            background: var(--surface2);
+            border: none;
+            color: var(--text);
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s;
+        }
+
+        .nav-btn:active { background: #383838; }
+
+        .weekday-row {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            padding: 0 8px;
+            margin-bottom: 4px;
+        }
+
+        .weekday-row span {
+            text-align: center;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 3px;
+            padding: 0 8px;
+        }
+
+        .day-cell {
+            aspect-ratio: 1 / 1.1;
+            background: var(--surface);
+            border-radius: 10px;
+            padding: 3px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            position: relative;
+            transition: transform 0.1s;
+        }
+
+        .day-cell:active { transform: scale(0.95); }
+
+        .day-cell.empty {
+            background: transparent;
+        }
+
+        .day-cell.today {
+            outline: 2px solid var(--today-ring);
+            outline-offset: -1px;
+        }
+
+        .day-number {
+            font-size: 11px;
+            font-weight: 600;
+            text-align: center;
+            padding: 1px 0;
+            line-height: 1.2;
+        }
+
+        .day-cell.today .day-number {
+            color: var(--today-ring);
+        }
+
+        .shift-bars {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5px;
+            min-height: 0;
+        }
+
+        .shift-bar {
+            flex: 1;
+            border-radius: 3px;
+            min-height: 0;
+            display: flex;
+            gap: 1px;
+        }
+
+        .shift-bar .color-block {
+            flex: 1;
+            border-radius: 3px;
+            min-height: 0;
+        }
+
+        .shift-label-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0 2px;
+            margin-bottom: 1px;
+        }
+
+        .shift-label {
+            font-size: 7px;
+            font-weight: 700;
+            color: var(--text-dim);
+            letter-spacing: 0.3px;
+        }
+
+        /* Legend */
+        .legend {
+            padding: 16px 20px 8px;
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-dim);
+        }
+
+        .legend-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+        }
+
+        /* Shift time legend */
+        .time-legend {
+            padding: 8px 20px 6px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+        }
+
+        .time-legend-item {
+            font-size: 11px;
+            color: var(--text-dim);
+            font-weight: 500;
+        }
+
+        /* Day detail modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: var(--overlay-bg);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--surface);
+            border-radius: 20px;
+            padding: 24px;
+            width: 100%;
+            max-width: 320px;
+            animation: modalIn 0.2s ease-out;
+        }
+
+        @keyframes modalIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal h2 {
+            font-size: 20px;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        .modal-shift-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--surface2);
+        }
+
+        .modal-shift-row:last-child { border-bottom: none; }
+
+        .modal-color {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            flex-shrink: 0;
+        }
+
+        .modal-shift-name {
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .modal-shift-type {
+            font-size: 13px;
+            color: var(--text-dim);
+        }
+
+        .modal-close {
+            margin-top: 16px;
+            width: 100%;
+            padding: 12px;
+            background: var(--surface2);
+            border: none;
+            border-radius: 12px;
+            color: var(--text);
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* Swipe area */
+        .swipe-area {
+            touch-action: pan-y;
+        }
+
+        /* Filter bar */
+        .filter-bar {
+            padding: 4px 12px 8px;
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .filter-btn {
+            border: none;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            color: #000;
+            opacity: 0.5;
+        }
+
+        .filter-btn.active {
+            opacity: 1;
+            box-shadow: 0 0 8px rgba(255,255,255,0.2);
+        }
+
+        .filter-btn.all-btn {
+            background: var(--surface2);
+            color: var(--text);
+        }
+
+        /* Holiday toggle bar */
+        .holiday-bar {
+            padding: 0 12px 8px;
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .holiday-btn {
+            border: 1px solid #444;
+            background: transparent;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            color: var(--text-dim);
+        }
+
+        .holiday-btn.active {
+            border-color: #FFD54F;
+            color: var(--holiday-color);
+            background: rgba(255,213,79,0.1);
+        }
+
+        .holiday-btn:active { opacity: 0.6; }
+
+        .holiday-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--holiday-color);
+            position: absolute;
+            top: 2px;
+            right: 4px;
+        }
+
+        .holiday-name {
+            font-size: 6.5px;
+            color: var(--holiday-color);
+            text-align: center;
+            line-height: 1.1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            padding: 0 1px;
+            margin-top: auto;
+        }
+
+        .modal-holiday {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--surface2);
+        }
+
+        .modal-holiday-icon {
+            font-size: 20px;
+            flex-shrink: 0;
+            width: 32px;
+            text-align: center;
+        }
+
+        .modal-holiday-text {
+            font-size: 14px;
+            color: var(--holiday-color);
+            font-weight: 500;
+        }
+
+        .modal-holiday-source {
+            font-size: 11px;
+            color: var(--text-dim);
+        }
+
+        /* Month/Year Picker */
+        .picker-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: var(--overlay-bg);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .picker-overlay.active {
+            display: flex;
+        }
+
+        .picker {
+            background: var(--surface);
+            border-radius: 20px;
+            padding: 20px;
+            width: 100%;
+            max-width: 320px;
+            animation: modalIn 0.2s ease-out;
+        }
+
+        .picker-year-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .picker-year {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .picker-year-btn {
+            background: var(--surface2);
+            border: none;
+            color: var(--text);
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .picker-year-btn:active { background: #383838; }
+
+        .picker-months {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .picker-month-btn {
+            background: var(--surface2);
+            border: none;
+            color: var(--text);
+            padding: 12px 0;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .picker-month-btn:active { background: #383838; }
+
+        .picker-month-btn.current {
+            background: var(--today-ring);
+            color: #000;
+            font-weight: 700;
+        }
+
+        .picker-today-btn {
+            margin-top: 12px;
+            width: 100%;
+            padding: 12px;
+            background: var(--surface2);
+            border: none;
+            border-radius: 12px;
+            color: var(--today-ring);
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .picker-today-btn:active { background: #383838; }
+
+        /* Settings panel */
+        .settings-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: var(--overlay-bg);
+            z-index: 100;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .settings-overlay.active {
+            display: flex;
+        }
+
+        .settings-panel {
+            background: var(--surface);
+            border-radius: 20px 20px 0 0;
+            padding: 20px 20px 32px;
+            width: 100%;
+            max-width: 420px;
+            animation: slideUp 0.25s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .settings-handle {
+            width: 36px;
+            height: 4px;
+            background: var(--surface2);
+            border-radius: 2px;
+            margin: 0 auto 16px;
+        }
+
+        .settings-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .settings-section {
+            margin-bottom: 20px;
+        }
+
+        .settings-section-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+
+        .settings-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--surface2);
+        }
+
+        .settings-row:last-child { border-bottom: none; }
+
+        .settings-row-label {
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        /* Theme toggle buttons */
+        .theme-toggle {
+            display: flex;
+            background: var(--surface2);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .theme-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-dim);
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .theme-btn.active {
+            background: var(--today-ring);
+            color: #000;
+        }
+
+        /* Toggle switch */
+        .toggle {
+            position: relative;
+            width: 48px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+
+        .toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            inset: 0;
+            background: var(--surface2);
+            border-radius: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .toggle-slider::before {
+            content: '';
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            left: 3px;
+            top: 3px;
+            background: var(--text);
+            border-radius: 50%;
+            transition: transform 0.2s;
+        }
+
+        .toggle input:checked + .toggle-slider {
+            background: var(--today-ring);
+        }
+
+        .toggle input:checked + .toggle-slider::before {
+            transform: translateX(20px);
+        }
+
+        .settings-gear {
+            background: var(--surface2);
+            border: none;
+            color: var(--text);
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s;
+        }
+
+        .settings-gear:active { background: #383838; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1 id="monthTitle" title="Tap to return to today"></h1>
+    <div class="nav-buttons">
+        <button class="nav-btn" id="prevBtn" aria-label="Previous month">&#8249;</button>
+        <button class="nav-btn" id="nextBtn" aria-label="Next month">&#8250;</button>
+        <button class="settings-gear" id="settingsBtn" aria-label="Settings">&#9881;</button>
+    </div>
+</div>
+
+<div class="filter-bar" id="filterBar">
+    <button class="filter-btn all-btn active" data-shift="all">All</button>
+    <button class="filter-btn" data-shift="red" style="background:var(--red)">Red</button>
+    <button class="filter-btn" data-shift="blue" style="background:var(--blue)">Blue</button>
+    <button class="filter-btn" data-shift="green" style="background:var(--green)">Green</button>
+    <button class="filter-btn" data-shift="white" style="background:var(--white)">White</button>
+    <button class="filter-btn" data-shift="yellow" style="background:var(--yellow)">Yellow</button>
+</div>
+
+
+<div class="weekday-row">
+    <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+</div>
+
+<div class="swipe-area" id="swipeArea">
+    <div class="calendar-grid" id="calendarGrid"></div>
+</div>
+
+
+<div class="settings-overlay" id="settingsOverlay">
+    <div class="settings-panel">
+        <div class="settings-handle"></div>
+        <div class="settings-title">Settings</div>
+
+        <div class="settings-section">
+            <div class="settings-section-title">Appearance</div>
+            <div class="settings-row">
+                <span class="settings-row-label">Theme</span>
+                <div class="theme-toggle">
+                    <button class="theme-btn active" data-theme="dark">Dark</button>
+                    <button class="theme-btn" data-theme="light">Light</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <div class="settings-section-title">Holidays</div>
+            <div class="settings-row">
+                <span class="settings-row-label">US Holidays</span>
+                <label class="toggle">
+                    <input type="checkbox" id="toggleUS">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="settings-row">
+                <span class="settings-row-label">Dutch Holidays</span>
+                <label class="toggle">
+                    <input type="checkbox" id="toggleNL">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="picker-overlay" id="pickerOverlay">
+    <div class="picker">
+        <div class="picker-year-row">
+            <button class="picker-year-btn" id="pickerPrevYear">&#8249;</button>
+            <span class="picker-year" id="pickerYear"></span>
+            <button class="picker-year-btn" id="pickerNextYear">&#8250;</button>
+        </div>
+        <div class="picker-months" id="pickerMonths"></div>
+        <button class="picker-today-btn" id="pickerToday">Go to Today</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal" id="modal">
+        <h2 id="modalDate"></h2>
+        <div id="modalContent"></div>
+        <button class="modal-close" id="modalClose">Close</button>
+    </div>
+</div>
+
+<script>
+// === Shift Schedule Engine ===
+const SHIFTS = [
+    { name: 'Red',    key: 'red',    color: '#E53935', offset: 0 },
+    { name: 'Blue',   key: 'blue',   color: '#1E88E5', offset: 8 },
+    { name: 'Green',  key: 'green',  color: '#43A047', offset: 4 },
+    { name: 'White',  key: 'white',  color: '#B0BEC5', offset: 6 },
+    { name: 'Yellow', key: 'yellow', color: '#FDD835', offset: 2 },
+];
+
+// 10-day cycle: M M A A O N N O O O
+const CYCLE = ['Morning', 'Morning', 'Afternoon', 'Afternoon', 'Off', 'Night', 'Night', 'Off', 'Off', 'Off'];
+const CYCLE_SHORT = ['M', 'M', 'A', 'A', 'O', 'N', 'N', 'O', 'O', 'O'];
+const CYCLE_TYPE = ['morning', 'morning', 'afternoon', 'afternoon', 'off', 'night', 'night', 'off', 'off', 'off'];
+
+// Reference: April 9, 2026 — Red is at cycle position 0
+const REF_DATE = new Date(2026, 3, 9); // Month is 0-indexed
+
+function daysBetween(d1, d2) {
+    const utc1 = Date.UTC(d1.getFullYear(), d1.getMonth(), d1.getDate());
+    const utc2 = Date.UTC(d2.getFullYear(), d2.getMonth(), d2.getDate());
+    return Math.floor((utc2 - utc1) / 86400000);
+}
+
+function getShiftStatus(date, shift) {
+    const diff = daysBetween(REF_DATE, date);
+    const cycleDay = (((diff + shift.offset) % 10) + 10) % 10;
+    return {
+        type: CYCLE_TYPE[cycleDay],
+        label: CYCLE[cycleDay],
+        short: CYCLE_SHORT[cycleDay]
+    };
+}
+
+function getDaySchedule(date) {
+    const schedule = { morning: [], afternoon: [], night: [], off: [] };
+    SHIFTS.forEach(shift => {
+        const status = getShiftStatus(date, shift);
+        schedule[status.type].push(shift);
+    });
+    return schedule;
+}
+
+// === Holiday Engine ===
+let activeHolidays = new Set(); // 'us', 'nl'
+
+// Easter calculation (Anonymous Gregorian algorithm)
+function computeEaster(year) {
+    const a = year % 19;
+    const b = Math.floor(year / 100);
+    const c = year % 100;
+    const d = Math.floor(b / 4);
+    const e = b % 4;
+    const f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4);
+    const k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31) - 1;
+    const day = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(year, month, day);
+}
+
+function addDays(date, days) {
+    const d = new Date(date);
+    d.setDate(d.getDate() + days);
+    return d;
+}
+
+// Nth weekday of month (weekday: 0=Sun, 1=Mon, ...)
+function nthWeekday(year, month, weekday, n) {
+    const first = new Date(year, month, 1);
+    let day = 1 + ((weekday - first.getDay() + 7) % 7);
+    day += (n - 1) * 7;
+    return new Date(year, month, day);
+}
+
+// Last weekday of month
+function lastWeekday(year, month, weekday) {
+    const last = new Date(year, month + 1, 0);
+    const diff = (last.getDay() - weekday + 7) % 7;
+    return new Date(year, month, last.getDate() - diff);
+}
+
+function getUSHolidays(year) {
+    return [
+        { date: new Date(year, 0, 1), name: "New Year's Day" },
+        { date: nthWeekday(year, 0, 1, 3), name: 'MLK Jr. Day' },
+        { date: nthWeekday(year, 1, 1, 3), name: "Presidents' Day" },
+        { date: lastWeekday(year, 4, 1), name: 'Memorial Day' },
+        { date: new Date(year, 5, 19), name: 'Juneteenth' },
+        { date: new Date(year, 6, 4), name: 'Independence Day' },
+        { date: nthWeekday(year, 8, 1, 1), name: 'Labor Day' },
+        { date: nthWeekday(year, 9, 1, 2), name: 'Columbus Day' },
+        { date: new Date(year, 10, 11), name: 'Veterans Day' },
+        { date: nthWeekday(year, 10, 4, 4), name: 'Thanksgiving' },
+        { date: new Date(year, 11, 25), name: 'Christmas Day' },
+    ];
+}
+
+function getDutchHolidays(year) {
+    const easter = computeEaster(year);
+    // King's Day: Apr 27, or Apr 26 if 27 is Sunday
+    let kingsDay = new Date(year, 3, 27);
+    if (kingsDay.getDay() === 0) kingsDay = new Date(year, 3, 26);
+
+    return [
+        { date: new Date(year, 0, 1), name: 'Nieuwjaarsdag' },
+        { date: addDays(easter, -2), name: 'Goede Vrijdag' },
+        { date: easter, name: 'Eerste Paasdag' },
+        { date: addDays(easter, 1), name: 'Tweede Paasdag' },
+        { date: kingsDay, name: 'Koningsdag' },
+        { date: new Date(year, 4, 5), name: 'Bevrijdingsdag' },
+        { date: addDays(easter, 39), name: 'Hemelvaartsdag' },
+        { date: addDays(easter, 49), name: 'Eerste Pinksterdag' },
+        { date: addDays(easter, 50), name: 'Tweede Pinksterdag' },
+        { date: new Date(year, 11, 25), name: 'Eerste Kerstdag' },
+        { date: new Date(year, 11, 26), name: 'Tweede Kerstdag' },
+    ];
+}
+
+function dateKey(d) {
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+// Build a lookup map for a given month
+function getHolidayMap(year, month) {
+    const map = {};
+    if (activeHolidays.has('us')) {
+        getUSHolidays(year).forEach(h => {
+            if (h.date.getMonth() === month) {
+                const key = dateKey(h.date);
+                if (!map[key]) map[key] = [];
+                map[key].push({ ...h, source: 'US' });
+            }
+        });
+    }
+    if (activeHolidays.has('nl')) {
+        getDutchHolidays(year).forEach(h => {
+            if (h.date.getMonth() === month) {
+                const key = dateKey(h.date);
+                if (!map[key]) map[key] = [];
+                map[key].push({ ...h, source: 'NL' });
+            }
+        });
+    }
+    return map;
+}
+
+// === Calendar Rendering ===
+let currentYear, currentMonth;
+let activeFilter = 'all';
+const today = new Date();
+
+function initDate() {
+    currentYear = today.getFullYear();
+    currentMonth = today.getMonth();
+}
+
+function renderCalendar() {
+    const grid = document.getElementById('calendarGrid');
+    grid.innerHTML = '';
+
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+                        'July', 'August', 'September', 'October', 'November', 'December'];
+    document.getElementById('monthTitle').textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+    const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+    // Empty cells before first day
+    for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'day-cell empty';
+        grid.appendChild(empty);
+    }
+
+    // Build holiday map for this month
+    const holidayMap = getHolidayMap(currentYear, currentMonth);
+
+    // Day cells
+    for (let d = 1; d <= daysInMonth; d++) {
+        const date = new Date(currentYear, currentMonth, d);
+        const isToday = d === today.getDate() && currentMonth === today.getMonth() && currentYear === today.getFullYear();
+        const schedule = getDaySchedule(date);
+        const holidays = holidayMap[dateKey(date)] || [];
+
+        const cell = document.createElement('div');
+        cell.className = 'day-cell' + (isToday ? ' today' : '');
+        cell.dataset.date = date.toISOString();
+
+        if (holidays.length > 0) {
+            const dot = document.createElement('div');
+            dot.className = 'holiday-dot';
+            cell.appendChild(dot);
+        }
+
+        const num = document.createElement('div');
+        num.className = 'day-number';
+        num.textContent = d;
+        cell.appendChild(num);
+
+        const bars = document.createElement('div');
+        bars.className = 'shift-bars';
+
+        ['morning', 'afternoon', 'night'].forEach(timeSlot => {
+            const bar = document.createElement('div');
+            bar.className = 'shift-bar';
+
+            let crews = schedule[timeSlot];
+            if (activeFilter !== 'all') {
+                crews = crews.filter(s => s.key === activeFilter);
+            }
+
+            if (crews.length === 0) {
+                // Check if filtered shift is off
+                if (activeFilter !== 'all') {
+                    const block = document.createElement('div');
+                    block.className = 'color-block';
+                    block.style.background = 'transparent';
+                    bar.appendChild(block);
+                } else {
+                    const block = document.createElement('div');
+                    block.className = 'color-block';
+                    block.style.background = 'var(--empty-bar)';
+                    bar.appendChild(block);
+                }
+            } else {
+                crews.forEach(crew => {
+                    const block = document.createElement('div');
+                    block.className = 'color-block';
+                    block.style.background = crew.color;
+                    if (crew.key === 'white') {
+                        block.style.border = '1px solid var(--white-shift-border)';
+                    }
+                    bar.appendChild(block);
+                });
+            }
+
+            bars.appendChild(bar);
+        });
+
+        cell.appendChild(bars);
+
+        if (holidays.length > 0) {
+            const label = document.createElement('div');
+            label.className = 'holiday-name';
+            label.textContent = holidays.map(h => h.name).join(', ');
+            cell.appendChild(label);
+        }
+
+        cell.addEventListener('click', () => showDayDetail(date));
+        grid.appendChild(cell);
+    }
+}
+
+// === Day Detail Modal ===
+function showDayDetail(date) {
+    const overlay = document.getElementById('modalOverlay');
+    const content = document.getElementById('modalContent');
+    const dateStr = date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    document.getElementById('modalDate').textContent = dateStr;
+
+    content.innerHTML = '';
+
+    // Show holidays first
+    const holidays = getHolidayMap(date.getFullYear(), date.getMonth())[dateKey(date)] || [];
+    holidays.forEach(h => {
+        const row = document.createElement('div');
+        row.className = 'modal-holiday';
+        row.innerHTML = `
+            <div class="modal-holiday-icon">${h.source === 'US' ? '&#127482;&#127480;' : '&#127475;&#127473;'}</div>
+            <div>
+                <div class="modal-holiday-text">${h.name}</div>
+                <div class="modal-holiday-source">${h.source === 'US' ? 'US Holiday' : 'Dutch Holiday'}</div>
+            </div>
+        `;
+        content.appendChild(row);
+    });
+
+    const schedule = getDaySchedule(date);
+
+    // Show working shifts by time slot
+    [
+        { slot: 'morning', label: 'Morning (6a-2p)' },
+        { slot: 'afternoon', label: 'Afternoon (2p-10p)' },
+        { slot: 'night', label: 'Night (10p-6a)' },
+    ].forEach(({ slot, label }) => {
+        schedule[slot].forEach(crew => {
+            const row = document.createElement('div');
+            row.className = 'modal-shift-row';
+            row.innerHTML = `
+                <div class="modal-color" style="background:${crew.color}${crew.key === 'white' ? ';border:1px solid var(--white-shift-border)' : ''}"></div>
+                <div>
+                    <div class="modal-shift-name">${crew.name}</div>
+                    <div class="modal-shift-type">${label}</div>
+                </div>
+            `;
+            content.appendChild(row);
+        });
+    });
+
+    // Show off shifts
+    schedule.off.forEach(crew => {
+        const row = document.createElement('div');
+        row.className = 'modal-shift-row';
+        row.innerHTML = `
+            <div class="modal-color" style="background:${crew.color}${crew.key === 'white' ? ';border:1px solid var(--white-shift-border)' : ''};opacity:0.4"></div>
+            <div>
+                <div class="modal-shift-name" style="opacity:0.5">${crew.name}</div>
+                <div class="modal-shift-type">Off</div>
+            </div>
+        `;
+        content.appendChild(row);
+    });
+
+    overlay.classList.add('active');
+}
+
+// === Event Listeners ===
+document.getElementById('prevBtn').addEventListener('click', () => {
+    currentMonth--;
+    if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+    renderCalendar();
+});
+
+document.getElementById('nextBtn').addEventListener('click', () => {
+    currentMonth++;
+    if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+    renderCalendar();
+});
+
+// === Month/Year Picker ===
+let pickerYear = currentYear;
+const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function renderPicker() {
+    pickerYear = currentYear;
+    document.getElementById('pickerYear').textContent = pickerYear;
+    renderPickerMonths();
+}
+
+function renderPickerMonths() {
+    const container = document.getElementById('pickerMonths');
+    container.innerHTML = '';
+    MONTH_NAMES_SHORT.forEach((name, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'picker-month-btn';
+        if (i === currentMonth && pickerYear === currentYear) {
+            btn.classList.add('current');
+        }
+        btn.textContent = name;
+        btn.addEventListener('click', () => {
+            currentMonth = i;
+            currentYear = pickerYear;
+            renderCalendar();
+            document.getElementById('pickerOverlay').classList.remove('active');
+        });
+        container.appendChild(btn);
+    });
+}
+
+document.getElementById('monthTitle').addEventListener('click', () => {
+    renderPicker();
+    document.getElementById('pickerOverlay').classList.add('active');
+});
+
+document.getElementById('pickerPrevYear').addEventListener('click', () => {
+    pickerYear--;
+    document.getElementById('pickerYear').textContent = pickerYear;
+    renderPickerMonths();
+});
+
+document.getElementById('pickerNextYear').addEventListener('click', () => {
+    pickerYear++;
+    document.getElementById('pickerYear').textContent = pickerYear;
+    renderPickerMonths();
+});
+
+document.getElementById('pickerToday').addEventListener('click', () => {
+    currentYear = today.getFullYear();
+    currentMonth = today.getMonth();
+    renderCalendar();
+    document.getElementById('pickerOverlay').classList.remove('active');
+});
+
+document.getElementById('pickerOverlay').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) {
+        e.currentTarget.classList.remove('active');
+    }
+});
+
+document.getElementById('modalOverlay').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) {
+        e.currentTarget.classList.remove('active');
+    }
+});
+
+document.getElementById('modalClose').addEventListener('click', () => {
+    document.getElementById('modalOverlay').classList.remove('active');
+});
+
+// Filter buttons
+document.getElementById('filterBar').addEventListener('click', (e) => {
+    const btn = e.target.closest('.filter-btn');
+    if (!btn) return;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.shift;
+    renderCalendar();
+});
+
+// === Settings Panel ===
+document.getElementById('settingsBtn').addEventListener('click', () => {
+    document.getElementById('settingsOverlay').classList.add('active');
+});
+
+document.getElementById('settingsOverlay').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) {
+        e.currentTarget.classList.remove('active');
+    }
+});
+
+// Theme toggle
+function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.querySelectorAll('.theme-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.theme === theme);
+    });
+    localStorage.setItem('shiftcal-theme', theme);
+}
+
+document.querySelectorAll('.theme-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyTheme(btn.dataset.theme));
+});
+
+// Load saved theme
+const savedTheme = localStorage.getItem('shiftcal-theme') || 'dark';
+applyTheme(savedTheme);
+
+// Holiday toggles
+function loadHolidaySettings() {
+    const saved = localStorage.getItem('shiftcal-holidays');
+    if (saved) {
+        const arr = JSON.parse(saved);
+        activeHolidays = new Set(arr);
+    }
+    document.getElementById('toggleUS').checked = activeHolidays.has('us');
+    document.getElementById('toggleNL').checked = activeHolidays.has('nl');
+}
+
+function saveHolidaySettings() {
+    localStorage.setItem('shiftcal-holidays', JSON.stringify([...activeHolidays]));
+}
+
+document.getElementById('toggleUS').addEventListener('change', (e) => {
+    if (e.target.checked) activeHolidays.add('us');
+    else activeHolidays.delete('us');
+    saveHolidaySettings();
+    renderCalendar();
+});
+
+document.getElementById('toggleNL').addEventListener('change', (e) => {
+    if (e.target.checked) activeHolidays.add('nl');
+    else activeHolidays.delete('nl');
+    saveHolidaySettings();
+    renderCalendar();
+});
+
+loadHolidaySettings();
+
+// Swipe navigation
+let touchStartX = 0;
+const swipeArea = document.getElementById('swipeArea');
+
+swipeArea.addEventListener('touchstart', (e) => {
+    touchStartX = e.touches[0].clientX;
+}, { passive: true });
+
+swipeArea.addEventListener('touchend', (e) => {
+    const diff = e.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(diff) > 60) {
+        if (diff < 0) {
+            currentMonth++;
+            if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+        } else {
+            currentMonth--;
+            if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+        }
+        renderCalendar();
+    }
+}, { passive: true });
+
+// === Init ===
+initDate();
+renderCalendar();
+</script>
+</body>
+</html>
